@@ -1,0 +1,87 @@
+// Cable Rig Frame (80/20 style) for 6×6×4 m gantry
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+// Build a simple rectangular 80×80 extrusion by extruding a square profile.
+fn railAlongX(@y, z, length, profile) {
+  // Sketch on YZ so the extrusion goes along X, extrude symmetrically to span ±length/2
+  return startSketchOn(YZ)
+    |> rectangle(center = [y, z], width = profile, height = profile)
+    |> extrude(length = length, symmetric = true)
+}
+
+fn railAlongY(@x, z, length, profile) {
+  // Sketch on XZ so the extrusion goes along Y, extrude symmetrically to span ±length/2
+  return startSketchOn(XZ)
+    |> rectangle(center = [x, z], width = profile, height = profile)
+    |> extrude(length = length, symmetric = true)
+}
+
+fn railAlongZ(@x, y, length, profile, z0) {
+  // Vertical post from z0 upward by length
+  return startSketchOn(offsetPlane(XY, offset = z0))
+    |> rectangle(center = [x, y], width = profile, height = profile)
+    |> extrude(length = length)
+}
+
+// Simple square base plate
+fn basePlate(@x, y, size, thickness) {
+  return startSketchOn(XY)
+    |> rectangle(center = [x, y], width = size, height = size)
+    |> extrude(length = thickness)
+}
+
+// Public API: build the frame. Returns an array of solids.
+export fn make_frame(length, width, height, profile, basePlateSize, basePlateThk, railsPerEdge) {
+  // Corner post center offsets so outer faces align with design envelope
+  xOff = length / 2 - profile / 2
+  yOff = width / 2 - profile / 2
+
+  // Posts start on top of the base plates
+  postLen = height - basePlateThk
+  z0 = basePlateThk
+
+  // Four vertical posts
+  p1 = railAlongZ(-xOff, y = -yOff, length = postLen, profile = profile, z0 = z0)
+  p2 = railAlongZ( xOff, y = -yOff, length = postLen, profile = profile, z0 = z0)
+  p3 = railAlongZ( xOff, y =  yOff, length = postLen, profile = profile, z0 = z0)
+  p4 = railAlongZ(-xOff, y =  yOff, length = postLen, profile = profile, z0 = z0)
+
+  // Four base plates at ground (z = 0), 300×300×10 default
+  b1 = basePlate(-xOff, y = -yOff, size = basePlateSize, thickness = basePlateThk)
+  b2 = basePlate( xOff, y = -yOff, size = basePlateSize, thickness = basePlateThk)
+  b3 = basePlate( xOff, y =  yOff, size = basePlateSize, thickness = basePlateThk)
+  b4 = basePlate(-xOff, y =  yOff, size = basePlateSize, thickness = basePlateThk)
+
+  // Top rails (Z-center at topCenterZ) – place 1 or 2 per edge
+  topCenterZ = height - profile / 2
+  // Edge positions
+  yEdgeNeg = -yOff
+  yEdgePos =  yOff
+  xEdgeNeg = -xOff
+  xEdgePos =  xOff
+
+  // If two rails per edge, place inner rails offset toward center by profile
+  railInset = if railsPerEdge > 1 { profile } else { 0 }
+  yInnerNeg = yEdgeNeg + railInset
+  yInnerPos = yEdgePos - railInset
+  xInnerNeg = xEdgeNeg + railInset
+  xInnerPos = xEdgePos - railInset
+
+  // X-direction rails (span full length)
+  rx1 = railAlongX(y = yEdgeNeg, z = topCenterZ, length = length, profile = profile)
+  rx2 = railAlongX(y = yEdgePos, z = topCenterZ, length = length, profile = profile)
+  rx3 = if railsPerEdge > 1 { railAlongX(y = yInnerNeg, z = topCenterZ, length = length, profile = profile) } else { rx1 }
+  rx4 = if railsPerEdge > 1 { railAlongX(y = yInnerPos, z = topCenterZ, length = length, profile = profile) } else { rx2 }
+
+  // Y-direction rails (span full width)
+  ry1 = railAlongY(x = xEdgeNeg, z = topCenterZ, length = width, profile = profile)
+  ry2 = railAlongY(x = xEdgePos, z = topCenterZ, length = width, profile = profile)
+  ry3 = if railsPerEdge > 1 { railAlongY(x = xInnerNeg, z = topCenterZ, length = width, profile = profile) } else { ry1 }
+  ry4 = if railsPerEdge > 1 { railAlongY(x = xInnerPos, z = topCenterZ, length = width, profile = profile) } else { ry2 }
+
+  // Color lightly to distinguish
+  extrusions = appearance([p1,p2,p3,p4, rx1,rx2,ry1,ry2, rx3,rx4,ry3,ry4], color = "#b8bcc2", metalness = 20, roughness = 60)
+  plates = appearance([b1,b2,b3,b4], color = "#9aa0a6", metalness = 30, roughness = 50)
+
+  return concat(extrusions, items = plates)
+}

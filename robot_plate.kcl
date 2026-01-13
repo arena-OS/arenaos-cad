@@ -1,0 +1,36 @@
+// Robot mounting plate (bottom): 100×80×5 with M3 inserts pattern 60×40 and magnet counterbores
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+export fn make_robot_mount_plate(width, height, thickness, insertPatternX, insertPatternY, insertDia, magnetDia, magnetDepth, bearingOD, bearingThk) {
+  halfW = width / 2
+  halfH = height / 2
+
+  // Base rectangle
+  plate2d = startSketchOn(XY)
+    |> rectangle(center = [0, 0], width = width, height = height)
+
+  plate0 = extrude(plate2d, length = thickness, tagEnd = $top)
+
+  // Magnet pockets from bottom face at four corners (counterbores)
+  pockets2d = startSketchOn(plate0, face = START)
+    |> circle(center = [ halfW - 15,  halfH - 15], diameter = magnetDia)
+    |> circle(center = [-halfW + 15,  halfH - 15], diameter = magnetDia)
+    |> circle(center = [-halfW + 15, -halfH + 15], diameter = magnetDia)
+    |> circle(center = [ halfW - 15, -halfH + 15], diameter = magnetDia)
+  plate1 = extrude(pockets2d, length = magnetDepth)
+
+  // M3 insert pattern (through holes) 60×40, centered
+  ins = startSketchOn(plate1, face = top)
+    |> circle(center = [  insertPatternX/2,  insertPatternY/2], diameter = insertDia)
+    |> circle(center = [ -insertPatternX/2,  insertPatternY/2], diameter = insertDia)
+    |> circle(center = [  insertPatternX/2, -insertPatternY/2], diameter = insertDia)
+    |> circle(center = [ -insertPatternX/2, -insertPatternY/2], diameter = insertDia)
+  plate2 = extrude(ins, length = -thickness)
+
+  // Bearing through-hole at center for universal joint socket (placeholder)
+  bearing2d = startSketchOn(plate2, face = top)
+    |> circle(center = [0, 0], diameter = bearingOD)
+  plate3 = extrude(bearing2d, length = -thickness)
+
+  return appearance(plate3, color = "#b0b0b0", metalness = 35, roughness = 60)
+}

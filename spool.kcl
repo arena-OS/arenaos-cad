@@ -1,0 +1,25 @@
+// Cable spool for Dyneema line
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+export fn make_cable_spool(coreDia, flangeDia, width, hubBore) {
+  // Revolve a simple profile around X to get two flanges and a core
+  spool0 = startSketchOn(XY)
+    |> startProfile(at = [0, coreDia/2])
+    |> xLine(length = width/2)
+    |> yLine(endAbsolute = flangeDia/2)
+    |> xLine(length = 2)
+    |> yLine(endAbsolute = coreDia/2 + 3)
+    |> xLine(endAbsolute = profileStartX(%))
+    |> yLine(endAbsolute = profileStartY(%))
+    |> close()
+    |> revolve(axis = X)
+
+  // Shaft bore: make a long cylinder along X and subtract
+  boreSolid = startSketchOn(YZ)
+    |> circle(center = [0, 0], diameter = hubBore)
+    |> extrude(length = width + 10, method = NEW)
+
+  spool1 = subtract([spool0], tools = [boreSolid])
+
+  return appearance(spool1, color = "#f28e2b", metalness = 30, roughness = 40)
+}

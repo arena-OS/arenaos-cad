@@ -1,0 +1,262 @@
+// Arena Cable Rig – Parametric KCL model (baseline assembly)
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+import make_frame from "frame.kcl"
+import make_motor_plate, place_motor_plate from "motor_mount.kcl"
+import make_coupling_plate from "hub_top.kcl"
+import make_robot_mount_plate from "robot_plate.kcl"
+import make_cable_spool from "spool.kcl"
+import make_nema23 from "motor_nema23.kcl"
+import make_s_load_cell, make_swivel, make_encoder_plate, make_magnet from "components.kcl"
+
+// Envelope and standards (from spec)
+GANTRY_L = 6000
+GANTRY_W = 6000
+GANTRY_H = 4000
+EXTRUSION = 80 // 80×80 profile stand-in
+BASE_PLATE = 300
+BASE_THK = 10
+RAILS_PER_EDGE = 2 // matches 4×X + 4×Y beams total
+
+// Motor plate parameters (NEMA 23)
+PLATE_SIZE = 150
+PLATE_THK = 10
+NEMA23_BOLT_SPACING = 47.14
+M5_CLR = 5.5
+SHAFT_CLR = 25
+SLOT_LEN = 50
+SLOT_W = 9
+ENC_TAB = 50
+ENC_OFF = 30
+
+// Coupling plate (top)
+COUPLING_DIA = 120
+COUPLING_THK = 15
+CABLE_HOLE_RADIUS = 50
+M6_CLR = 6.6 // clearance; tapping occurs in mating part if needed
+CENTER_BORE = 40
+MAG_DIA = 15
+MAG_DEPTH = 5
+
+// Robot mounting plate (bottom)
+RPL_W = 100
+RPL_H = 80
+RPL_T = 5
+INSERT_PX = 60
+INSERT_PY = 40
+M3_CLR = 3.4
+BEARING_OD = 22
+BEARING_THK = 7
+
+// Cable spool
+SPOOL_CORE = 30
+SPOOL_FLANGE = 60
+SPOOL_WIDTH = 40
+SHAFT_BORE = 8
+
+// Stepper params
+MOTOR_LEN = 76
+MOTOR_SIZE = 57
+SHAFT_DIA = 8
+SHAFT_LEN = 24
+FRONT_BOSS = 38
+
+// Build frame
+frame = make_frame(
+  length = GANTRY_L,
+  width = GANTRY_W,
+  height = GANTRY_H,
+  profile = EXTRUSION,
+  basePlateSize = BASE_PLATE,
+  basePlateThk = BASE_THK,
+  railsPerEdge = RAILS_PER_EDGE,
+)
+
+// Corner coordinates (match IK, using ±2960 after real extrusion width)
+XOFF = GANTRY_L/2 - EXTRUSION/2 // 2960
+YOFF = GANTRY_W/2 - EXTRUSION/2 // 2960
+TOPZ = GANTRY_H
+
+M1 = [-XOFF, -YOFF]
+M2 = [ XOFF, -YOFF]
+M3 = [ XOFF,  YOFF]
+M4 = [-XOFF,  YOFF]
+
+params = {
+  nemaBoltSpacing = NEMA23_BOLT_SPACING,
+  boltClearance = M5_CLR,
+  centerBore = SHAFT_CLR,
+  slotLen = SLOT_LEN,
+  slotWidth = SLOT_W,
+  encoderTabSize = ENC_TAB,
+  encoderOffset = ENC_OFF,
+}
+
+// Motor plates at corners
+mp1 = place_motor_plate(M1, gantryTopZ = TOPZ, plateSize = PLATE_SIZE, thickness = PLATE_THK, orientationDeg = 0deg, params = params)
+mp2 = place_motor_plate(M2, gantryTopZ = TOPZ, plateSize = PLATE_SIZE, thickness = PLATE_THK, orientationDeg = 90deg, params = params)
+mp3 = place_motor_plate(M3, gantryTopZ = TOPZ, plateSize = PLATE_SIZE, thickness = PLATE_THK, orientationDeg = 180deg, params = params)
+mp4 = place_motor_plate(M4, gantryTopZ = TOPZ, plateSize = PLATE_SIZE, thickness = PLATE_THK, orientationDeg = 270deg, params = params)
+
+// Add simple stepper motors and shafts and spools at corners
+motorZ = TOPZ + PLATE_THK
+
+motorColor = "#5f86ff"
+
+n1 = make_nema23(bodyLen = MOTOR_LEN, bodySize = MOTOR_SIZE, shaftDia = SHAFT_DIA, shaftLen = SHAFT_LEN, frontBossDia = FRONT_BOSS)
+  |> appearance(color = motorColor)
+  |> translate(x = M1[0], y = M1[1], z = motorZ)
+
+n2 = make_nema23(bodyLen = MOTOR_LEN, bodySize = MOTOR_SIZE, shaftDia = SHAFT_DIA, shaftLen = SHAFT_LEN, frontBossDia = FRONT_BOSS)
+  |> appearance(color = motorColor)
+  |> translate(x = M2[0], y = M2[1], z = motorZ)
+
+n3 = make_nema23(bodyLen = MOTOR_LEN, bodySize = MOTOR_SIZE, shaftDia = SHAFT_DIA, shaftLen = SHAFT_LEN, frontBossDia = FRONT_BOSS)
+  |> appearance(color = motorColor)
+  |> translate(x = M3[0], y = M3[1], z = motorZ)
+
+n4 = make_nema23(bodyLen = MOTOR_LEN, bodySize = MOTOR_SIZE, shaftDia = SHAFT_DIA, shaftLen = SHAFT_LEN, frontBossDia = FRONT_BOSS)
+  |> appearance(color = motorColor)
+  |> translate(x = M4[0], y = M4[1], z = motorZ)
+
+shaftExtLen = 20
+shaftExt = startSketchOn(XY)
+  |> circle(center = [0, 0], diameter = SHAFT_DIA)
+  |> extrude(length = shaftExtLen)
+
+spool = make_cable_spool(coreDia = SPOOL_CORE, flangeDia = SPOOL_FLANGE, width = SPOOL_WIDTH, hubBore = SHAFT_BORE)
+
+s1 = [shaftExt, spool]
+  |> translate(z = MOTOR_LEN + SHAFT_LEN)
+  |> translate(x = M1[0], y = M1[1], z = motorZ)
+
+s2 = [shaftExt, spool]
+  |> translate(z = MOTOR_LEN + SHAFT_LEN)
+  |> translate(x = M2[0], y = M2[1], z = motorZ)
+
+s3 = [shaftExt, spool]
+  |> translate(z = MOTOR_LEN + SHAFT_LEN)
+  |> translate(x = M3[0], y = M3[1], z = motorZ)
+
+s4 = [shaftExt, spool]
+  |> translate(z = MOTOR_LEN + SHAFT_LEN)
+  |> translate(x = M4[0], y = M4[1], z = motorZ)
+
+// Central coupling and robot plate (placed at origin, elevated for clarity)
+coupling = make_coupling_plate(
+  diameter = COUPLING_DIA,
+  thickness = COUPLING_THK,
+  holeRadiusFromCtr = CABLE_HOLE_RADIUS,
+  cableHoleTapDia = M6_CLR,
+  centerBore = CENTER_BORE,
+  magnetDia = MAG_DIA,
+  magnetDepth = MAG_DEPTH,
+)
+  |> translate(z = 1000)
+
+robotPlate = make_robot_mount_plate(
+  width = RPL_W,
+  height = RPL_H,
+  thickness = RPL_T,
+  insertPatternX = INSERT_PX,
+  insertPatternY = INSERT_PY,
+  insertDia = M3_CLR,
+  magnetDia = MAG_DIA,
+  magnetDepth = MAG_DEPTH,
+  bearingOD = BEARING_OD,
+  bearingThk = BEARING_THK,
+)
+  |> translate(z = 950)
+
+// Helper to orient a solid along a given direction
+fn orient_along(@solid, dir) {
+  ax = vector::cross([1,0,0], v = dir)
+  axLen = vector::magnitude(ax)
+  ang = if axLen == 0 { 0deg } else { acos(vector::dot([1,0,0], v = dir)) }
+  return if axLen == 0 { solid } else { rotate(solid, axis = ax, angle = ang) }
+}
+
+// Cable path points
+hubZ = 1000 + COUPLING_THK
+hubPts = [
+  [ CABLE_HOLE_RADIUS,  0, hubZ],
+  [ 0,  CABLE_HOLE_RADIUS, hubZ],
+  [-CABLE_HOLE_RADIUS,  0, hubZ],
+  [ 0, -CABLE_HOLE_RADIUS, hubZ],
+]
+
+motorPts = [
+  [M1[0], M1[1], motorZ + MOTOR_LEN + SHAFT_LEN + shaftExtLen],
+  [M2[0], M2[1], motorZ + MOTOR_LEN + SHAFT_LEN + shaftExtLen],
+  [M3[0], M3[1], motorZ + MOTOR_LEN + SHAFT_LEN + shaftExtLen],
+  [M4[0], M4[1], motorZ + MOTOR_LEN + SHAFT_LEN + shaftExtLen],
+]
+
+// Visual cable segments
+fn rodBetween(@p0, p1, dia) {
+  d = vector::sub(p1, v = p0)
+  len = vector::magnitude(d)
+  dir = vector::normalize(d)
+  base = startSketchOn(YZ)
+    |> circle(center = [0, 0], diameter = dia)
+    |> extrude(length = len, method = NEW)
+  return translate(orient_along(base, dir), xyz = p0)
+}
+
+cableDia = 0.8
+c1 = rodBetween(motorPts[0], p1 = hubPts[0], dia = cableDia)
+c2 = rodBetween(motorPts[1], p1 = hubPts[1], dia = cableDia)
+c3 = rodBetween(motorPts[2], p1 = hubPts[2], dia = cableDia)
+c4 = rodBetween(motorPts[3], p1 = hubPts[3], dia = cableDia)
+appearance([c1,c2,c3,c4], color = "#2a6cf0", metalness = 20, roughness = 30)
+
+// Load cells and swivels inline near hub
+loadCell = make_s_load_cell(bodyLen = 60, bodyW = 20, bodyT = 10, studDia = 8, studLen = 16)
+swivel = make_swivel(length = 12, dia = 8)
+
+fn place_inline(@pMotor, pHub) {
+  dir = vector::normalize(vector::sub(pHub, v = pMotor))
+  // Positions along the line
+  topSwivelPos = vector::add(pMotor, v = vector::mul(dir, v = [30,30,30])) // scaled per-axis, acceptable for direction
+  nearHubPos = vector::add(pHub, v = vector::mul(dir, v = [-60,-60,-60]))
+  bottomSwivelPos = vector::add(pHub, v = vector::mul(dir, v = [-30,-30,-30]))
+
+  topSwivel = translate(orient_along(swivel, dir), xyz = topSwivelPos)
+  cell = translate(orient_along(loadCell, dir), xyz = nearHubPos)
+  bottomSwivel = translate(orient_along(swivel, dir), xyz = bottomSwivelPos)
+  return [topSwivel, cell, bottomSwivel]
+}
+
+inline1 = place_inline(motorPts[0], pHub = hubPts[0])
+inline2 = place_inline(motorPts[1], pHub = hubPts[1])
+inline3 = place_inline(motorPts[2], pHub = hubPts[2])
+inline4 = place_inline(motorPts[3], pHub = hubPts[3])
+
+// Encoder plates and magnets at each corner, 30 mm radial offset from motor axis
+encPlate = make_encoder_plate(size = 50, thk = 3, holeDia = 3.2)
+mag = make_magnet(d = 6, t = 2)
+
+encZ = motorZ + 10
+enc1 = translate(encPlate, x = M1[0] + 30, y = M1[1], z = encZ)
+enc2 = translate(encPlate, x = M2[0] + 30, y = M2[1], z = encZ)
+enc3 = translate(encPlate, x = M3[0] + 30, y = M3[1], z = encZ)
+enc4 = translate(encPlate, x = M4[0] + 30, y = M4[1], z = encZ)
+
+magGap = 3
+mag1 = translate(mag, x = M1[0] + 30, y = M1[1], z = encZ + 3 + magGap)
+mag2 = translate(mag, x = M2[0] + 30, y = M2[1], z = encZ + 3 + magGap)
+mag3 = translate(mag, x = M3[0] + 30, y = M3[1], z = encZ + 3 + magGap)
+mag4 = translate(mag, x = M4[0] + 30, y = M4[1], z = encZ + 3 + magGap)
+
+// Corner markers for controller reference (raised above top rails)
+markerDia = 80
+markerThk = 20
+mk = startSketchOn(XY)
+  |> circle(center = [0, 0], diameter = markerDia)
+  |> extrude(length = markerThk)
+  |> appearance(color = "#ffd600")
+
+m1Marker = translate(mk, x = M1[0], y = M1[1], z = TOPZ + 20)
+m2Marker = translate(mk, x = M2[0], y = M2[1], z = TOPZ + 20)
+m3Marker = translate(mk, x = M3[0], y = M3[1], z = TOPZ + 20)
+m4Marker = translate(mk, x = M4[0], y = M4[1], z = TOPZ + 20)

@@ -1,0 +1,47 @@
+// Common small components: S-type load cell placeholder, swivel, encoder plate, magnet
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+export fn make_s_load_cell(bodyLen, bodyW, bodyT, studDia, studLen) {
+  // Body as a block extruded along X (sketch on YZ)
+  body2d = startSketchOn(YZ)
+    |> rectangle(center = [0, 0], width = bodyW, height = bodyT)
+  body = extrude(body2d, length = bodyLen)
+
+  // Studs: cylinders along X on both ends (independent sketches)
+  studPos0 = startSketchOn(YZ)
+    |> circle(center = [0, 0], diameter = studDia)
+    |> extrude(length = studLen, method = NEW)
+  studNeg0 = startSketchOn(YZ)
+    |> circle(center = [0, 0], diameter = studDia)
+    |> extrude(length = studLen, method = NEW)
+
+  studPos = translate(studPos0, x = bodyLen/2 + studLen/2)
+  studNeg = translate(studNeg0, x = -(bodyLen/2 + studLen/2))
+
+  return appearance([body, studPos, studNeg], color = "#7e8b99", metalness = 50, roughness = 40)
+}
+
+export fn make_swivel(length, dia) {
+  // Simple representation: short cylinder along X
+  sw = startSketchOn(YZ)
+    |> circle(center = [0, 0], diameter = dia)
+    |> extrude(length = length, method = NEW)
+  return appearance(sw, color = "#bbbbbb", metalness = 60, roughness = 30)
+}
+
+export fn make_encoder_plate(size, thk, holeDia) {
+  p = startSketchOn(XY)
+    |> rectangle(center = [0, 0], width = size, height = size)
+    |> subtract2d(tool = circle(center = [ size/3,  size/3], diameter = holeDia))
+    |> subtract2d(tool = circle(center = [-size/3,  size/3], diameter = holeDia))
+    |> subtract2d(tool = circle(center = [-size/3, -size/3], diameter = holeDia))
+    |> subtract2d(tool = circle(center = [ size/3, -size/3], diameter = holeDia))
+    |> extrude(length = thk)
+  return appearance(p, color = "#2e7d32", metalness = 10, roughness = 70)
+}
+
+export fn make_magnet(d, t) {
+  sk = startSketchOn(XY)
+    |> circle(center = [0, 0], diameter = d)
+  return extrude(sk, length = t)
+}

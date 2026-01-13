@@ -1,0 +1,22 @@
+// Simple NEMA 23 stepper motor model with shaft
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+export fn make_nema23(bodyLen, bodySize, shaftDia, shaftLen, frontBossDia) {
+  half = bodySize / 2
+  // Motor body as a rounded square prism (simple fillets optional)
+  body2d = startSketchOn(XY)
+    |> rectangle(center = [0, 0], width = bodySize, height = bodySize)
+  body = extrude(body2d, length = bodyLen, tagEnd = $front)
+
+  // Front boss (optional small boss ring)
+  boss = startSketchOn(body, face = front)
+    |> circle(center = [0, 0], diameter = frontBossDia)
+    |> extrude(length = 2, method = NEW)
+
+  // Shaft along +Z
+  shaft = startSketchOn(body, face = front)
+    |> circle(center = [0, 0], diameter = shaftDia)
+    |> extrude(length = shaftLen, method = NEW)
+
+  return appearance([body, boss, shaft], color = "#40464f", metalness = 30, roughness = 70)
+}

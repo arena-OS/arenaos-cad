@@ -1,0 +1,38 @@
+// Central robot attachment hub: circular coupling plate with four M6 holes and magnet pockets + load-cell lugs
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+export fn make_coupling_plate(diameter, thickness, holeRadiusFromCtr, cableHoleTapDia, centerBore, magnetDia, magnetDepth) {
+  // Base disc
+  disc = startSketchOn(XY)
+    |> circle(center = [0, 0], diameter = diameter)
+    |> subtract2d(tool = circle(center = [0, 0], diameter = centerBore))
+    |> extrude(length = thickness, tagEnd = $topFace)
+
+  // Four M6 clearance holes at 90° spacing on radius (cut through)
+  holeR = holeRadiusFromCtr
+  holes2d = startSketchOn(disc, face = topFace)
+    |> circle(center = [ holeR, 0], diameter = cableHoleTapDia)
+    |> patternCircular2d(instances = 4, center = [0, 0], arcDegrees = 360deg, rotateDuplicates = true)
+  extrude(holes2d, length = -thickness)
+
+  // Magnet pockets on bottom face
+  pockets2d = startSketchOn(disc, face = START)
+    |> circle(center = [ holeR, 0], diameter = magnetDia)
+    |> patternCircular2d(instances = 4, center = [0, 0], arcDegrees = 360deg, rotateDuplicates = true)
+  extrude(pockets2d, length = magnetDepth)
+
+  // Load-cell lugs (radial tabs) with Ø8 holes
+  lugR = holeR + 15
+  lugW = 18
+  lugL = 30
+  lugHoleDia = 8.2
+
+  lug2d = startSketchOn(disc, face = topFace)
+    |> rectangle(center = [lugR + lugL/2, 0], width = lugL, height = lugW)
+    |> subtract2d(tool = circle(center = [lugR + lugL/2, 0], diameter = lugHoleDia))
+  lug = extrude(lug2d, length = thickness, method = NEW, tagEnd = $lugTop)
+  lugs = patternCircular3d(lug, instances = 4, axis = Z, center = [0, 0, 0], arcDegrees = 360deg, rotateDuplicates = true)
+
+  result = union([disc, lugs])
+  return appearance(result, color = "#b0b0b0", metalness = 35, roughness = 60)
+}

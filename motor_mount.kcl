@@ -1,0 +1,47 @@
+// Corner motor mounting plates with NEMA 23 pattern and encoder tab
+@settings(defaultLengthUnit = mm, kclVersion = 1.0)
+
+// Create a flat plate with NEMA23 through-holes, center bore, two mounting slots, and a small encoder tab
+export fn make_motor_plate(plateSize, thickness, nemaBoltSpacing, boltClearance, centerBore, slotLen, slotWidth, encoderTabSize, encoderOffset) {
+  half = plateSize / 2
+  rs = startSketchOn(XY)
+    |> rectangle(center = [0, 0], width = plateSize, height = plateSize)
+    // Center shaft clearance
+    |> subtract2d(tool = circle(center = [0, 0], diameter = centerBore))
+    // NEMA23 4-hole square pattern
+    |> subtract2d(tool = circle(center = [  nemaBoltSpacing/2,  nemaBoltSpacing/2], diameter = boltClearance))
+    |> subtract2d(tool = circle(center = [ -nemaBoltSpacing/2,  nemaBoltSpacing/2], diameter = boltClearance))
+    |> subtract2d(tool = circle(center = [  nemaBoltSpacing/2, -nemaBoltSpacing/2], diameter = boltClearance))
+    |> subtract2d(tool = circle(center = [ -nemaBoltSpacing/2, -nemaBoltSpacing/2], diameter = boltClearance))
+    // Two mounting slots along +X side, centered at y = ±(half - 40)
+    |> subtract2d(tool = rectangle(center = [ half - slotLen/2 - 10,  50], width = slotLen, height = slotWidth))
+    |> subtract2d(tool = rectangle(center = [ half - slotLen/2 - 10, -50], width = slotLen, height = slotWidth))
+
+  plate = extrude(rs, length = thickness, tagEnd = $plateTop)
+
+  // Encoder tab: a small 50×50×(thickness) boss offset from motor axis
+  tab = startSketchOn(plate, face = plateTop)
+    |> rectangle(center = [encoderOffset, 0], width = encoderTabSize, height = encoderTabSize)
+    |> extrude(length = thickness, method = NEW)
+
+  return appearance([plate, tab], color = "#8a90a0", metalness = 30, roughness = 60)
+}
+
+// Place one motor plate at a given world XY location at the gantry top (z = height)
+export fn place_motor_plate(@atXY, gantryTopZ, plateSize, thickness, orientationDeg, params) {
+  mp = make_motor_plate(
+    plateSize = plateSize,
+    thickness = thickness,
+    nemaBoltSpacing = params.nemaBoltSpacing,
+    boltClearance = params.boltClearance,
+    centerBore = params.centerBore,
+    slotLen = params.slotLen,
+    slotWidth = params.slotWidth,
+    encoderTabSize = params.encoderTabSize,
+    encoderOffset = params.encoderOffset,
+  )
+  // Center the plate at requested XY and lift to top Z
+  moved = translate(mp, x = atXY[0], y = atXY[1], z = gantryTopZ)
+    |> rotate(axis = Z, angle = orientationDeg)
+  return moved
+}
